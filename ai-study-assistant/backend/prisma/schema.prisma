@@ -1,0 +1,159 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String   @unique
+  email     String   @unique
+  name      String?
+  avatar    String?
+  plan      String   @default("FREE") // FREE, PRO, PREMIUM
+  subjects  String[] // Array of subject names
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  chatSessions ChatSession[]
+  notes        Note[]
+  habits       Habit[]
+  attendanceSubjects AttendanceSubject[]
+  subscriptions Subscription[]
+  aiUsage      AIUsage[]
+
+  @@map("users")
+}
+
+model ChatSession {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String?
+  createdAt DateTime @default(now())
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String   // USER or ASSISTANT
+  content   String
+  tokenCount Int     @default(0)
+  createdAt DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("chat_messages")
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  content   String   // Rich text content
+  summary   String?  // AI-generated summary
+  tags      String[] // Array of topic tags
+  embedding Json?   // Embedding vector for RAG
+  subject   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notes")
+}
+
+model Habit {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  frequency   String   @default("DAILY") // DAILY, WEEKLY
+  color       String   @default("#3B82F6")
+  icon        String   @default("target")
+  createdAt   DateTime @default(now())
+
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions HabitCompletion[]
+
+  @@map("habits")
+}
+
+model HabitCompletion {
+  id       String   @id @default(cuid())
+  habitId  String
+  completedAt DateTime // Date when completed
+  note     String?
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@map("habit_completions")
+}
+
+model AttendanceSubject {
+  id             String  @id @default(cuid())
+  userId         String
+  name           String
+  targetPercentage Float  @default(75.0)
+  color          String  @default("#10B981")
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  records AttendanceRecord[]
+
+  @@map("attendance_subjects")
+}
+
+model AttendanceRecord {
+  id        String   @id @default(cuid())
+  subjectId String
+  date      DateTime // Date of the class
+  status    String   // PRESENT, ABSENT, CANCELLED
+  note      String?
+
+  subject AttendanceSubject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@map("attendance_records")
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  userId               String
+  plan                 String   // FREE, PRO, PREMIUM
+  status               String   // active, cancelled, etc.
+  razorpayCustomerId   String?
+  razorpaySubId        String?
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model AIUsage {
+  id       String   @id @default(cuid())
+  userId   String
+  feature  String   // chat, notes, habits, attendance
+  tokensUsed Int     @default(0)
+  date     DateTime // Date for daily tracking
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, feature, date])
+  @@map("ai_usage")
+}
